@@ -76,6 +76,33 @@ jobs:
         run: |
           ./shared-gscripts/patch_sultan.sh "$TARGET" "$VARIANT"
 
+      - name: Fix NoMount built-in compilation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("NoMount/kernel/src/nomount.c")
+
+          if not source.is_file():
+              raise SystemExit(f"NoMount source not found: {source}")
+
+          content = source.read_text()
+
+          old = "static struct kobject *mod_kobj_parent_backup;"
+          new = "#ifdef MODULE\nstatic struct kobject *mod_kobj_parent_backup;\n#endif"
+
+          if content.count(old) != 1:
+              raise SystemExit(
+                  "Expected NoMount declaration not found exactly once. "
+                  "Check whether upstream has changed the implementation."
+              )
+
+          source.write_text(content.replace(old, new, 1))
+
+          print("Successfully fixed NoMount built-in compilation.")
+          PY
+
       - name: Build kernel
         run: |
           ./shared-gscripts/build.sh "$TARGET"
